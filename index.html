@@ -121,12 +121,15 @@
   .sag.sonuclu { overflow-y: auto; overscroll-behavior: contain; }
   .sonuclu > * { flex-shrink: 0; }
   .sonuclu > .kaydir { flex: none; overflow: visible; }
-  .kisa { position: sticky; top: 0; height: 0; z-index: 3; }
-  .kisa > div { height: 44px; padding: 0 var(--b5); display: flex; align-items: center; justify-content: space-between; gap: var(--b3); background: var(--kart);
+  .kisa { position: sticky; top: -2px; height: 0; z-index: 3; margin: 0 2px; }
+  .kisa > div { height: 46px; padding: 2px calc(var(--b5) - 2px) 0; display: flex; align-items: center; justify-content: space-between; gap: var(--b3); background: var(--kart);
     font-size: var(--y-m); white-space: nowrap; visibility: hidden; opacity: 0; transition: opacity .15s; }
   .kisa b { font-size: var(--y-l, 20px); font-weight: 700; letter-spacing: -.01em; }
   .kisa.acik > div { visibility: visible; opacity: 1; }
-  .sonuclu > .sekme-bar { position: sticky; top: 44px; z-index: 2; background: var(--kart); }
+  /* Kenardan kenara ve 2px ust uste: kusuratli yakinlastirmada listenin cizgileri aradan sizmasin */
+  .sonuclu > .sekme-bar { --ic: calc(var(--b5) - 2px); position: sticky; top: 42px; z-index: 2; margin: calc(var(--b5) - 2px) 2px 0; padding: 2px var(--ic) 0; border-bottom: 0;
+    background: linear-gradient(var(--cizgi), var(--cizgi)) bottom / calc(100% - 2 * var(--ic)) 1px no-repeat var(--kart); }
+  .sonuclu > .sekme-bar .sekme { margin-bottom: 0; }
   .bos { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--b4); padding: var(--b6); text-align: center; }
   .bos h2 { margin: 0; font-size: var(--y-xl); font-weight: 600; letter-spacing: -.01em; }
   .bos p { margin: 0; max-width: 480px; color: var(--murekkep-2); }
@@ -282,7 +285,8 @@
     .maskot { width: 208px; }
     .karar { flex-direction: column-reverse; align-items: flex-start; padding: var(--b4) var(--b4) 0; }
     .sekme-bar { margin: var(--b4) var(--b4) 0; }
-    .kisa > div { padding: 0 var(--b4); }
+    .kisa > div { padding: 2px calc(var(--b4) - 2px) 0; }
+    .sonuclu > .sekme-bar { --ic: calc(var(--b4) - 2px); margin-top: calc(var(--b4) - 2px); }
     .kaydir { padding: var(--b4); }
     .adim .aciklama { display: none; }
     .adim .ad { min-width: 0; flex: 1; }
@@ -850,7 +854,7 @@ function panelCiz() {
     `<button class="sekme ${sekme === id ? "secili" : ""}" role="tab" aria-selected="${sekme === id}" data-sekme="${id}">${ad}</button>`).join("");
   $("panel").innerHTML = sekme === "nedenler" ? nedenlerSekmesi(r) : sekme === "karsilastir" ? karsilastirSekmesi(r) : sonucSekmesi(r);
   // Asagidayken sekme degisirse yeni sekme bastan baslar, karar yeniden acilmaz
-  const bas = $("panel").offsetTop - sag.offsetTop - 44 - sag.querySelector(".sekme-bar").offsetHeight;
+  const bas = $("panel").offsetTop - sag.offsetTop - 42 - sag.querySelector(".sekme-bar").offsetHeight;
   if (sag.scrollTop > bas) sag.scrollTop = bas;
   $("sekmeler").querySelectorAll("[data-sekme]").forEach((b) => b.addEventListener("click", () => { sekme = b.dataset.sekme; panelCiz(); }));
 }
