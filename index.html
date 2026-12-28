@@ -117,6 +117,16 @@
   .sag { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .geri { display: none; align-self: flex-start; margin: var(--b3) var(--b4) 0; padding: var(--b1) 0; font-size: var(--y-m); font-weight: 600; color: var(--mavi); background: none; border: none; cursor: pointer; }
   .kaydir { flex: 1; min-height: 0; overflow-y: auto; padding: var(--b5); display: flex; flex-direction: column; gap: var(--b2); }
+  /* Sonuc: panel tek parca kayar. Karar yukari kayinca yerine kisa satir (karar + puan) gelir, sekmeler altinda sabit kalir */
+  .sag.sonuclu { overflow-y: auto; overscroll-behavior: contain; }
+  .sonuclu > * { flex-shrink: 0; }
+  .sonuclu > .kaydir { flex: none; overflow: visible; }
+  .kisa { position: sticky; top: 0; height: 0; z-index: 3; }
+  .kisa > div { height: 44px; padding: 0 var(--b5); display: flex; align-items: center; justify-content: space-between; gap: var(--b3); background: var(--kart);
+    font-size: var(--y-m); white-space: nowrap; visibility: hidden; opacity: 0; transition: opacity .15s; }
+  .kisa b { font-size: var(--y-l, 20px); font-weight: 700; letter-spacing: -.01em; }
+  .kisa.acik > div { visibility: visible; opacity: 1; }
+  .sonuclu > .sekme-bar { position: sticky; top: 44px; z-index: 2; background: var(--kart); }
   .bos { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--b4); padding: var(--b6); text-align: center; }
   .bos h2 { margin: 0; font-size: var(--y-xl); font-weight: 600; letter-spacing: -.01em; }
   .bos p { margin: 0; max-width: 480px; color: var(--murekkep-2); }
@@ -250,7 +260,7 @@
   .alt { display: flex; justify-content: space-between; align-items: center; gap: var(--b2) var(--b4); flex-wrap: wrap; }
 
   /* Genis ve yeterince uzun ekranda sayfa kaymaz; uzun listeler sag panelin icinde kayar */
-  @media (min-width: 901px) and (min-height: 640px) {
+  @media (min-width: 901px) and (min-height: 480px) {
     .sayfa { height: 100vh; }
   }
   /* Mobil: once arama ekrani, Kontrol et'e basinca inceleme ve sonuc ekrani; "Geri don" ile aramaya donulur */
@@ -272,6 +282,7 @@
     .maskot { width: 208px; }
     .karar { flex-direction: column-reverse; align-items: flex-start; padding: var(--b4) var(--b4) 0; }
     .sekme-bar { margin: var(--b4) var(--b4) 0; }
+    .kisa > div { padding: 0 var(--b4); }
     .kaydir { padding: var(--b4); }
     .adim .aciklama { display: none; }
     .adim .ad { min-width: 0; flex: 1; }
@@ -678,6 +689,7 @@ function baslikCiz(h1, anahtar) {
 baslikCiz($("baslik"), parametre.get("baslik") || (tema === "mac" ? "office" : null));
 
 function bosCiz() {
+  sag.classList.remove("sonuclu");
   sag.innerHTML = `<div class="bos">${maskot("serbest")}
     <h2>Bir adres yaz ya da örnek seç</h2>
     <p>Sistem adresi, alan adının kayıt bilgilerini ve sayfanın içeriğini inceler; her işaretin puanı kaç artırıp azalttığını tek tek gösterir.</p>
@@ -688,6 +700,7 @@ function taramaCiz(adres, durumlar) {
   const biten = Object.keys(durumlar).length;
   if (sag.dataset.tarama !== adres) {   // maskot her adimda bastan oynamasin diye iskelet bir kez cizilir
     sag.dataset.tarama = adres;
+    sag.classList.remove("sonuclu");
     sag.innerHTML = `<div class="kaydir">
       <div class="ust"><div><h2>İnceleniyor</h2><div class="hedef">${esc(adres)}</div></div>${maskot("dolas")}</div>
       <div class="ilerleme"><div id="cubuk"></div></div><p class="mono" id="sayac" style="margin:0"></p>
@@ -804,7 +817,9 @@ function sonucCiz() {
   const tur = r.karar === "şüpheli" ? "kacis" : r.karar === "dikkat" ? "temkin" : "serbest";
   const kayitli = r.kayitli ? `<span class="kayit-notu" title="Gerçek bir analizin kaydı; site kapanmış olabilir.">kayıtlı örnek, ${esc(r.kayitli.kayit_zamani.slice(0, 10).split("-").reverse().join("."))} analizi</span>` : "";
   delete sag.dataset.tarama;
-  sag.innerHTML = `<div class="karar">
+  sag.classList.add("sonuclu");
+  sag.innerHTML = `<div class="kisa" id="kisa" aria-hidden="true"><div class="r-${ton}"><b>${baslik}</b><span>Şüphe puanı <b>${r.olasilik}</b>/100</span></div></div>
+    <div class="karar">
       <div>
         <div class="karar-meta"><span class="hedef">${esc(hostAdi(r))}</span>${kayitli}</div>
         <div class="karar-satir"><h2 class="karar-baslik r-${ton}">${baslik}</h2><span class="puan r-${ton}" title="Modelin verdiği şüphe puanı (0–100). Kalibre edilmiş bir olasılık değildir; 50 ve üstü şüpheli, 30–49 dikkat sayılır.">Şüphe puanı <b>${r.olasilik}</b>/100</span></div>
@@ -815,8 +830,15 @@ function sonucCiz() {
     <div class="sekme-bar"><div class="sekmeler" role="tablist" id="sekmeler"></div>
 </div>
     <div class="kaydir" role="tabpanel" id="panel"></div>`;
+  sag.scrollTop = 0;
   panelCiz();
 }
+
+// Karar satiri kisa satirin arkasina gecince kisa satiri goster
+sag.addEventListener("scroll", () => {
+  const k = $("kisa"), satir = sag.querySelector(".karar-satir");
+  if (k && satir) k.classList.toggle("acik", satir.getBoundingClientRect().bottom < sag.getBoundingClientRect().top + 44);
+}, { passive: true });
 
 // Sekme degisince yalniz sekmeler ve panel yenilenir; maskot bastan oynamaz
 function panelCiz() {
@@ -827,7 +849,9 @@ function panelCiz() {
   $("sekmeler").innerHTML = sekmeler.map(([id, ad]) =>
     `<button class="sekme ${sekme === id ? "secili" : ""}" role="tab" aria-selected="${sekme === id}" data-sekme="${id}">${ad}</button>`).join("");
   $("panel").innerHTML = sekme === "nedenler" ? nedenlerSekmesi(r) : sekme === "karsilastir" ? karsilastirSekmesi(r) : sonucSekmesi(r);
-  $("panel").scrollTop = 0;
+  // Asagidayken sekme degisirse yeni sekme bastan baslar, karar yeniden acilmaz
+  const bas = $("panel").offsetTop - sag.offsetTop - 44 - sag.querySelector(".sekme-bar").offsetHeight;
+  if (sag.scrollTop > bas) sag.scrollTop = bas;
   $("sekmeler").querySelectorAll("[data-sekme]").forEach((b) => b.addEventListener("click", () => { sekme = b.dataset.sekme; panelCiz(); }));
 }
 
