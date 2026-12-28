@@ -360,21 +360,22 @@
   </header>
 
   <main class="izgara">
-    <section class="blok sol" aria-label="Örnek siteler" data-pencere="Örnekler">
-      
-      <form class="form" id="form" novalidate hidden style="display:none">
-        <input id="adres" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ornek.com">
+    <section class="blok sol" aria-label="Adres girişi" data-pencere="Adres">
+      <label class="mono" for="adres">Web adresi</label>
+      <form class="form" id="form" novalidate>
+        <input id="adres" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="go" spellcheck="false" placeholder="https://ornek.com">
         <button class="dugme" id="dugme" type="submit">Kontrol et</button>
       </form>
       <p class="hata" id="hata" role="alert"></p>
-      <div class="ornek-blok" style="margin-top:0;padding-top:0;border-top:0">
-        <span class="mono">Bir site seç, modelin kararını gör</span>
+      <p id="canli-durum" aria-live="polite" style="margin:0;font-size:var(--y-s);color:var(--murekkep-2)"></p>
+      <div class="ornek-blok">
+        <span class="mono">Ya da kayıtlı bir örnek seç</span>
         <div class="ornekler grup" id="ornekler"></div>
       </div>
       <div class="hakkinda">
         <span class="mono">Bu demo hakkında</span>
         <p>3.035 siteyle eğitilmiş bir Random Forest modeli. Literatürdeki 22 klasik özelliği, sayfanın Türkçe içeriğine bakan 26 özellikle birleştirir.</p>
-        <p>Bu sayfa, modelin daha önce yaptığı gerçek analizlerin kaydını gösterir. Yeni bir adres, sunumdaki bilgisayarda canlı olarak denenebilir.</p>
+        <p>Yazdığın adres incelenmek üzere sunucuya gönderilir, tarafımızca kaydedilmez. Örnekler, modelin daha önce yaptığı gerçek analizlerin kaydıdır.</p>
       </div>
     </section>
 
@@ -593,6 +594,8 @@ const TON = { "şüpheli": "t-dut", "dikkat": "t-hardal", "güvenli": "t-adacayi
 const $ = (id) => document.getElementById(id);
 const girdi = $("adres"), dugme = $("dugme"), hata = $("hata"), sag = $("sag");
 const parametre = new URLSearchParams(location.search);
+const CANLI = "https://oltalama-dedektoru-sunucu.onrender.com";
+let canliHazir = false;
 let kaynak = null, sonuc = null, sekme = "sonuc";
 
 // ---------- Renk paleti ve baslik secenekleri ----------
@@ -676,7 +679,7 @@ baslikCiz($("baslik"), parametre.get("baslik") || (tema === "mac" ? "office" : n
 
 function bosCiz() {
   sag.innerHTML = `<div class="bos">${maskot("serbest")}
-    <h2>Bir örnek seç, birlikte bakalım</h2>
+    <h2>Bir adres yaz ya da örnek seç</h2>
     <p>Sistem adresi, alan adının kayıt bilgilerini ve sayfanın içeriğini inceler; her işaretin puanı kaç artırıp azalttığını tek tek gösterir.</p>
     <div class="cipler">${ADIMLAR.map(([, ad]) => `<span class="cip">${ad}</span>`).join("")}</div></div>`;
 }
@@ -691,7 +694,7 @@ function taramaCiz(adres, durumlar) {
       <ul class="adimlar grup" id="adim-listesi"></ul></div>`;
   }
   $("cubuk").style.width = `${Math.max(4, biten * 20)}%`;
-  $("sayac").textContent = `${biten} / 5 kontrol, kayıtlı analiz yeniden oynatılıyor`;
+  $("sayac").textContent = `${biten} / 5 kontrol tamamlandı${kaynak instanceof KayitOynatici ? ', kayıtlı analiz' : ', bir dakikayı bulabilir'}`;
   $("adim-listesi").innerHTML = ADIMLAR.map(([id, ad, acik], i) => {
     const d = durumlar[id];
     const cls = d ? "" : i === biten ? "aktif" : "sirada";
@@ -845,7 +848,7 @@ class KayitOynatici {
   close() { clearInterval(this.z); }
 }
 function kilitle(kilitli) {
-  girdi.disabled = kilitli; dugme.disabled = kilitli;
+  girdi.disabled = kilitli; dugme.disabled = kilitli || !canliHazir;
   dugme.innerHTML = kilitli ? '<span class="halka"></span>İnceleniyor…' : "Kontrol et";
   document.querySelectorAll(".ornek").forEach((b) => (b.disabled = kilitli));
 }
@@ -866,15 +869,15 @@ function baslat(adres, url) {
   kilitle(true);
   ekran("sonuc");
   const durumlar = {};
+  kaynak = url.startsWith("/api/ornek") ? new KayitOynatici(url) : new EventSource(CANLI + url);
   taramaCiz(adres, durumlar);
-  kaynak = new KayitOynatici(url);
   kaynak.onmessage = (m) => {
     const ev = JSON.parse(m.data);
     if (ev.tip === "adim") { durumlar[ev.id] = ev; taramaCiz(adres, durumlar); }
     else if (ev.tip === "sonuc") { sonuc = ev; sekme = parametre.get("sekme") || "sonuc"; bitir(); sonucCiz(); }
     else if (ev.tip === "hata") { bitir(ev.mesaj); }
   };
-  kaynak.onerror = () => { if (!sonuc) bitir("Sunucuya ulaşılamadı. Demo sunucusu çalışıyor mu?"); };
+  kaynak.onerror = () => { if (!sonuc) bitir("Canlı sunucuya ulaşılamadı. Biraz sonra tekrar dene ya da kayıtlı bir örnek seç."); };
 }
 
 // Geri don: inceleme suruyorsa durdurur, arama ekranina doner
@@ -911,6 +914,26 @@ Promise.resolve(KAYITLAR).then((ornekler) => {
 }).catch(() => {});
 bosCiz();
 ekran("arama");
+
+// Ucretsiz sunucu bos kalinca uyur; sayfa acilinca uyandirilir, sayfa acik kaldikca uyanik tutulur
+const durumYaz = (t) => { $("canli-durum").textContent = t; };
+async function yokla() {
+  const k = new AbortController(), z = setTimeout(() => k.abort(), 20000);
+  try { return (await fetch(CANLI + "/saglik", { signal: k.signal, cache: "no-store" })).ok; }
+  catch (e) { return false; } finally { clearTimeout(z); }
+}
+(async () => {
+  dugme.disabled = true;
+  const bas = Date.now();
+  while (!(await yokla())) {
+    durumYaz(Date.now() - bas < 300000 ? "Canlı sunucu uyanıyor, bir iki dakika sürebilir. Bu sırada örneklere bakabilirsin."
+      : "Canlı sunucuya şu an ulaşılamıyor. Kayıtlı örnekleri deneyebilirsin.");
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+  canliHazir = true; durumYaz("");
+  if (!kaynak) dugme.disabled = false;
+  setInterval(() => { if (!document.hidden) yokla(); }, 300000);
+})();
 </script>
 </body>
 </html>
