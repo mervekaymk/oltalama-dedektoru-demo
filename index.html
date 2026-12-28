@@ -932,7 +932,7 @@ async function yokla() {
   }
   canliHazir = true; durumYaz("");
   if (!kaynak) dugme.disabled = false;
-  setInterval(() => { if (!document.hidden) yokla(); }, 300000);
+  setInterval(yokla, 300000);
 })();
 </script>
 </body>
